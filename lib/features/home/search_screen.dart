@@ -1,3 +1,5 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import '../schedule/schedule_screen.dart';
 import 'dart:async';
 
@@ -268,7 +270,7 @@ class _SearchViewState extends State<_SearchView>
 
   /// Windows only: new keyboard behaviour on the search field (search-1,
   /// search-7). Phone and tests pretending to be phone keep today's field.
-  bool get _windowsField => defaultTargetPlatform == TargetPlatform.windows;
+  bool get _windowsField => hasDesktopUi;
 
   /// Windows: this is the shell's in-frame results page (mockup q1), opened
   /// from the top-bar search. The top bar is then the ONLY search box: the
@@ -2642,7 +2644,7 @@ class _SearchViewState extends State<_SearchView>
   Widget _sourceRow(SourceResultGroup g, double cellW) {
     // Windows and upstream's Stremio search both use the shared row sizing.
     final sharedRowSize =
-        defaultTargetPlatform == TargetPlatform.windows || _stremioSearch;
+        hasDesktopUi || _stremioSearch;
     final itemW = sharedRowSize
         ? posterRowWidth(context)
         : (posterLayout(context) == PosterCardLayout.wide ? 184.0 : 124.0);

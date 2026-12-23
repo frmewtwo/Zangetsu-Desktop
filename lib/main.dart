@@ -1,3 +1,5 @@
+import 'core/desktop/desktop_platform.dart';
+
 import 'core/notify/notify_sync.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -159,7 +161,7 @@ Future<void> main() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      await DesktopStorage.initialize();
+      if (Platform.isWindows) await DesktopStorage.initialize();
       unawaited(LiquidGlassWidgets.initialize(enablePerformanceMonitor: false));
       await AppLogger.instance.init();
       // A downloaded app update that wasn't installed yet ("Later", or the
@@ -1376,7 +1378,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
                       ),
                     // Windows: the floating mini player card, above every
                     // page, sidebar page and dialog of the app's Navigator.
-                    if (defaultTargetPlatform == TargetPlatform.windows)
+                    if (hasDesktopUi)
                       const Positioned.fill(
                         child: DesktopFloatingPlayerLayer(),
                       ),
@@ -1397,7 +1399,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
                   // Windows: Space toggles the floating mini player when no
                   // page used the key. defaultTargetPlatform is kept because
                   // widget tests on a Windows host override it to a phone.
-                  child: defaultTargetPlatform == TargetPlatform.windows
+                  child: hasDesktopUi
                       ? DesktopFloatingPlayerKeys(child: content)
                       : content,
                 ),

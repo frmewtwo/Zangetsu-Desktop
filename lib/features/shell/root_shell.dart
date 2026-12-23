@@ -1,3 +1,5 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import 'desktop_sidebar_pages.dart';
 import 'desktop_sync_indicator.dart';
 import '../../core/desktop/desktop_focus_repair.dart';
@@ -172,15 +174,14 @@ class _RootShellState extends State<RootShell>
   /// the new page's autofocus does not fire again, so give the keys to the
   /// newly shown page once it is laid out (Windows UI only).
   void _repairFocusAfterSwitch() {
-    if (!_windowsUi) return;
+    if (!_desktopUi) return;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => DesktopFocusRepair.run(),
     );
   }
 
-  /// Windows UI (not TV). Gated on [defaultTargetPlatform] so widget tests
-  /// can switch it on and phones never see it.
-  bool get _windowsUi => defaultTargetPlatform == TargetPlatform.windows;
+  /// Shows the desktop workspace on Windows and Linux.
+  bool get _desktopUi => hasDesktopUi;
 
   /// True while the full-page Settings route opened by
   /// [_openDesktopSettings] is on the navigator, so a second click or
@@ -346,13 +347,13 @@ class _RootShellState extends State<RootShell>
   /// The Profile tab. Windows stays on the Profile tab after a switch (the
   /// picker is a plain page there); phone/TV jump to Home and defer the tabs.
   late final _profilePage = ViewerProfileHomeScreen(
-    onProfileSelected: _windowsUi
+    onProfileSelected: _desktopUi
         ? null
         : () {
             setState(() => _deferTabsForPicker = true);
             _onTabSelected(DockTab.home);
           },
-    onPickerClosed: _windowsUi
+    onPickerClosed: _desktopUi
         ? null
         : () {
             if (mounted && _deferTabsForPicker) {
@@ -381,7 +382,7 @@ class _RootShellState extends State<RootShell>
     _switch = CurvedAnimation(parent: _switchCtrl, curve: Curves.easeOutCubic);
     _navPrefs.addListener(_onTabsChanged);
     ZModePrefs.revision.addListener(_onZMode);
-    if (_windowsUi) {
+    if (_desktopUi) {
       // shell-7: app-wide shortcuts.
       DesktopWindow.setAppActions(_desktopAppActions());
       // Profile page buttons: Settings opens as a full page over the shell,
@@ -474,7 +475,7 @@ class _RootShellState extends State<RootShell>
   /// The dock as actually rendered. Every tab suits every content mode now
   /// that Schedule lives on Home instead (see `_scheduleCard` there), so this
   /// is just the user's order. The Windows rail always carries every tab.
-  List<DockTab> _visibleTabs() => _windowsUi ? DockTab.values : _navPrefs.tabs;
+  List<DockTab> _visibleTabs() => _desktopUi ? DockTab.values : _navPrefs.tabs;
 
   @override
   void dispose() {
@@ -520,7 +521,7 @@ class _RootShellState extends State<RootShell>
   void _onTabSelected(DockTab tab) {
     // The double-tap-Profile-for-Settings shortcut is phone-only: Windows
     // opens Settings from the Profile page and Ctrl+, instead.
-    if (tab == DockTab.profile && !_windowsUi) {
+    if (tab == DockTab.profile && !_desktopUi) {
       final now = DateTime.now();
       final lastTap = _lastProfileTap;
       _lastProfileTap = now;
@@ -542,7 +543,7 @@ class _RootShellState extends State<RootShell>
     if (tab == _tab && _desktopPage == null) return;
     DockScrollCollapse.reset();
     _selectedTab.value = tab;
-    if (_windowsUi) {
+    if (_desktopUi) {
       // The Windows workspace is built in build(), so it needs a rebuild to
       // show the new tab and drop any in-frame page.
       setState(() => _desktopPage = null);
@@ -563,7 +564,7 @@ class _RootShellState extends State<RootShell>
     // Both PopScopes share this route, so Flutter fires ours too; bail so we
     // don't flash the exit toast over a normal in-tab back-out.
     // Extra desktop pages own Back before any retained hidden tab's interceptor.
-    if (_windowsUi) {
+    if (_desktopUi) {
       _lastBackPress = null;
       // Settings is a route pushed over the shell, so its Back pops that
       // route and never reaches here.
@@ -627,7 +628,7 @@ class _RootShellState extends State<RootShell>
     // when it is disposed. Keeping Home mounted (hidden, tickers muted) makes
     // the picker show on every screen that shows the pill. Phones keep lazy
     // Home.
-    if (desktopKeepsHomeMounted(windowsUi: _windowsUi, tabs: tabs)) {
+    if (desktopKeepsHomeMounted(windowsUi: _desktopUi, tabs: tabs)) {
       _visitedTabs.add(DockTab.home);
     }
 
@@ -673,7 +674,7 @@ class _RootShellState extends State<RootShell>
   /// (its fade animation stops when the page's tickers are muted). Phones get
   /// [page] back untouched.
   Widget _desktopTabPage(DockTab tab, Widget page) {
-    if (!_windowsUi) return page;
+    if (!_desktopUi) return page;
     return TooltipVisibility(
       visible: tab == _tab,
       child: TickerMode(enabled: tab == _tab, child: page),
@@ -797,7 +798,7 @@ class _RootShellState extends State<RootShell>
     // only built when visited, so launch checks (update dialog, daily
     // extension auto-update) start here once the shell is unlocked and shown.
     // AppLaunchChecks runs once per process, so Home mounting later is a no-op.
-    if (_windowsUi && !AppLaunchChecks.started) {
+    if (_desktopUi && !AppLaunchChecks.started) {
       AppLaunchChecks.runOnce(this);
     }
     return PopScope(
@@ -826,7 +827,7 @@ class _RootShellState extends State<RootShell>
           // padding so the last row scrolls clear of it).
           extendBody: true,
           // Windows uses its sidebar workspace; phones keep the dock body.
-          body: _windowsUi
+          body: _desktopUi
               ? _buildDesktopWorkspace()
               : NotificationListener<ScrollNotification>(
                   // One place, so no screen has to know the dock exists. Returns
@@ -882,7 +883,7 @@ class _RootShellState extends State<RootShell>
                   ),
                 ),
           // Windows navigates with its rail, so it has no bottom dock.
-          bottomNavigationBar: _windowsUi
+          bottomNavigationBar: _desktopUi
               ? null
               : ListenableBuilder(
                   listenable: Listenable.merge([

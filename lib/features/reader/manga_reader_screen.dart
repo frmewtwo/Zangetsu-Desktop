@@ -1,3 +1,5 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import '../../core/playback/list_auto_status.dart';
 import '../../core/desktop/extension_runtime.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +9,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -2083,7 +2084,7 @@ class _MangaReaderScreenState extends State<MangaReaderScreen>
   }
 
   /// UI input follows Flutter's platform; native transport still follows the OS.
-  bool get _desktopReader => defaultTargetPlatform == TargetPlatform.windows;
+  bool get _desktopReader => hasDesktopUi;
 
   void _toggleChrome() {
     if (_desktopReader) return;

@@ -1,3 +1,5 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import 'dart:async';
 import 'dart:io';
 import '../../core/desktop/desktop_focus_repair.dart';
@@ -650,7 +652,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   final bool _gesturesAtOpen = sl<PlaybackPrefs>().gestureControls;
 
   /// Touch volume/brightness gestures apply only outside the Windows player.
-  bool get _gesturesEnabled => !Platform.isWindows && _gesturesAtOpen;
+  bool get _gesturesEnabled =>
+      !Platform.isWindows && !hasLinuxWindow && _gesturesAtOpen;
   // Horizontal drag-to-seek. Its own switch, not part of [_gesturesEnabled],
   // which only ever meant the vertical brightness/volume swipes.
   final bool _swipeSeekAtOpen = sl<PlaybackPrefs>().swipeSeek;
@@ -1093,7 +1096,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Windows desktop UI (theater watch page, clickable show title). Uses the
   /// target platform, not the host, so tests on a Windows host stay phone.
-  bool get _windowsDesktopUi => defaultTargetPlatform == TargetPlatform.windows;
+  bool get _windowsDesktopUi => hasDesktopUi;
+  bool get _hasNativePictureInPicture =>
+      defaultTargetPlatform == TargetPlatform.windows;
 
   /// Windows: the one-click show page action (clicking the title in the
   /// player top bar), or null when there is no show to go to (local files,
@@ -1231,7 +1236,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   // viewer picks theatre mode or full screen.
   bool _followSensor =
       sl<PlaybackPrefs>().playerOrientation == 'system' &&
-      defaultTargetPlatform != TargetPlatform.windows;
+      !hasDesktopUi;
 
   /// The orientation this player holds right now. Single source of truth: the
   /// screen pins orientation in more than one place (open, and either side of
@@ -2253,7 +2258,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// leaving gives the window back its size, place and maximised state, and
   /// the page comes back in the layout it had (watch page or theatre).
   void _toggleDesktopPip() {
-    if (!_windowsDesktopUi || !mounted) return;
+    if (!_hasNativePictureInPicture || !mounted) return;
     if (DesktopWindow.pictureInPicture.value) {
       unawaited(DesktopWindow.exitPictureInPicture());
       return;
@@ -2923,15 +2928,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     Future.delayed(const Duration(milliseconds: 130), () {
       if (mounted) setState(() => _flashing = false);
     });
-    // Windows-only build: the PNG always goes to Pictures\Zangetsu.
-    await _captureScreenshotWindows();
+    await _saveScreenshot();
     _bumpControls();
   }
 
   /// Windows: gal writes into the Pictures library with no file path to show
   /// and "gallery" wording, so the PNG goes to Pictures\Zangetsu here and the
   /// notice offers Show in folder.
-  Future<void> _captureScreenshotWindows() async {
+  Future<void> _saveScreenshot() async {
     try {
       final bytes = await _c.player.screenshot(format: 'image/png');
       if (bytes == null || bytes.isEmpty) {
@@ -2940,9 +2944,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
       final file = await saveWindowsSnapshot(
         bytes,
-        picturesDir: await windowsPicturesDirectory(),
+        picturesDir: Platform.isLinux
+            ? pathlib.join(
+                Platform.environment['HOME'] ?? Directory.systemTemp.path,
+                'Pictures',
+              )
+            : await windowsPicturesDirectory(),
       );
-      if (mounted) showSnapshotSavedNotice(context, file.path);
+      if (!mounted) return;
+      if (Platform.isLinux) {
+        showAppToast(context, 'Screenshot saved to ${file.path}');
+      } else {
+        showSnapshotSavedNotice(context, file.path);
+      }
     } catch (e) {
       AppLogger.instance.log('[snapshot] save failed: $e');
       if (mounted) showAppToast(context, 'Screenshot failed');
@@ -4348,7 +4362,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // Windows: full screen and mini player buttons in the page's bar.
       onFullScreen: _windowsDesktopUi ? _toggleDesktopFullScreen : null,
       onMiniPlayer: _windowsDesktopUi ? _popOutToFloatingPlayer : null,
-      onPictureInPicture: _windowsDesktopUi ? _toggleDesktopPip : null,
+      onPictureInPicture: _hasNativePictureInPicture ? _toggleDesktopPip : null,
       // Windows: the theatre player's playback stats toggle and panel, on
       // the watch page too. Same open flag, so it carries across layouts.
       onInfo: _windowsDesktopUi && _infoFields.isNotEmpty
@@ -5675,7 +5689,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               ? _popOutToFloatingPlayer
                               : null,
                           // Windows: picture-in-picture, next to it.
-                          onPictureInPicture: _windowsDesktopUi
+                          onPictureInPicture: _hasNativePictureInPicture
                               ? _toggleDesktopPip
                               : null,
                           fullScreen:
@@ -5944,7 +5958,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // Windows: Ctrl+M mini player, Ctrl+T always on top (remappable).
       onMiniPlayer: _windowsDesktopUi ? _popOutToFloatingPlayer : null,
       // Windows: I turns picture-in-picture on / off.
-      onPictureInPicture: _windowsDesktopUi ? _toggleDesktopPip : null,
+      onPictureInPicture: _hasNativePictureInPicture ? _toggleDesktopPip : null,
       // Windows: T switches theatre mode on / off.
       onTheatre: _windowsDesktopUi ? _toggleDesktopTheatre : null,
       onAlwaysOnTop: _windowsDesktopUi ? _toggleAlwaysOnTop : null,
@@ -6045,15 +6059,17 @@ class _ShellBar extends StatelessWidget {
 /// The user's Pictures folder (follows OneDrive / folder redirection), or
 /// %USERPROFILE%\Pictures when the shell lookup fails.
 Future<String> windowsPicturesDirectory() async {
-  try {
-    // FOLDERID_Pictures; the WindowsKnownFolder constants are not visible
-    // through the package's conditional export when analysing (the analyser
-    // sees the stub, whose getPath is non-null; the real one can be null).
-    final Future<String?> Function(String) lookup =
-        PathProviderWindows().getPath;
-    final known = await lookup('{33E28130-4E1E-4676-835A-98395C3BC3BB}');
-    if (known != null && known.isNotEmpty) return known;
-  } catch (_) {}
+  if (Platform.isWindows) {
+    try {
+      // FOLDERID_Pictures; the WindowsKnownFolder constants are not visible
+      // through the package's conditional export when analysing (the analyser
+      // sees the stub, whose getPath is non-null; the real one can be null).
+      final Future<String?> Function(String) lookup =
+          PathProviderWindows().getPath;
+      final known = await lookup('{33E28130-4E1E-4676-835A-98395C3BC3BB}');
+      if (known != null && known.isNotEmpty) return known;
+    } catch (_) {}
+  }
   final home = Platform.environment['USERPROFILE'] ?? '';
   return pathlib.windows.join(home, 'Pictures');
 }

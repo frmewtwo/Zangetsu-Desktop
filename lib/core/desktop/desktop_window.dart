@@ -3,6 +3,7 @@ import 'dart:async';
 import 'desktop_back_navigation.dart';
 import 'desktop_focus_repair.dart';
 import 'desktop_native.dart';
+import 'desktop_platform.dart';
 import 'desktop_shortcuts.dart';
 import 'desktop_smooth_scroll.dart';
 import 'desktop_title_bar.dart';
@@ -23,6 +24,16 @@ class DesktopWindow extends StatefulWidget {
   final bool enableChrome;
   static final fullscreen = ValueNotifier<bool>(false);
   static const _channel = MethodChannel('com.spyou.zangetsu/window');
+
+  static Future<T?> _windowCall<T>(String method, [Object? arguments]) async {
+    if (!Platform.isWindows && !hasLinuxWindow) return null;
+    try {
+      return await _channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      if (Platform.isWindows) rethrow;
+      return null;
+    }
+  }
 
   /// Pinned above other windows (native 'alwaysOnTopChanged' keeps it true
   /// to the window).
@@ -94,10 +105,10 @@ class DesktopWindow extends StatefulWidget {
 
   /// Pins / unpins the window above other windows.
   static Future<void> setAlwaysOnTop(bool on) async {
-    final applied = await DesktopNative.invokeWindow<bool>(
-      'setAlwaysOnTop',
-      on,
-    ).catchError((Object _) => null);
+    final applied = await (hasLinuxWindow
+        ? _windowCall<bool>('setAlwaysOnTop', on)
+        : DesktopNative.invokeWindow<bool>('setAlwaysOnTop', on))
+        .catchError((Object _) => null);
     if (applied != null) alwaysOnTop.value = applied;
   }
 
@@ -144,39 +155,49 @@ class DesktopWindow extends StatefulWidget {
 
   /// Toggles native borderless fullscreen through the Windows runner channel.
   static Future<void> toggleFullscreen() async {
-    await _channel.invokeMethod<void>('toggleFullscreen');
+    if (hasLinuxWindow) {
+      await setFullscreen(!fullscreen.value);
+      return;
+    }
+    await _windowCall<void>('toggleFullscreen');
     fullscreen.value = await isFullscreen();
   }
 
   /// Reads native state so temporary reader fullscreen can restore its caller.
-  static Future<bool> isFullscreen() async =>
-      await _channel.invokeMethod<bool>('isFullscreen') ?? false;
+  static Future<bool> isFullscreen() async => hasLinuxWindow
+      ? fullscreen.value
+      : await _windowCall<bool>('isFullscreen') ?? false;
 
   /// Sets borderless fullscreen without accidentally toggling an existing state.
   static Future<void> setFullscreen(bool enabled) async {
-    await _channel.invokeMethod<void>('setFullscreen', enabled);
+    await _windowCall<void>('setFullscreen', enabled);
     fullscreen.value = enabled;
   }
 
   /// Exits fullscreen, returning whether the runner changed the window state.
   static Future<bool> exitFullscreen() async {
-    final exited = await _channel.invokeMethod<bool>('exitFullscreen') ?? false;
+    if (hasLinuxWindow) {
+      if (!fullscreen.value) return false;
+      await setFullscreen(false);
+      return true;
+    }
+    final exited = await _windowCall<bool>('exitFullscreen') ?? false;
     if (exited) fullscreen.value = false;
     return exited;
   }
 
   /// Native caption actions retain normal window manager behavior.
   static Future<void> startDrag() =>
-      _channel.invokeMethod<void>('startWindowDrag');
+      _windowCall<void>('startWindowDrag');
   static Future<void> minimize() =>
-      _channel.invokeMethod<void>('minimizeWindow');
+      _windowCall<void>('minimizeWindow');
 
   /// Posts WM_CLOSE, so the close guard decides (same as the caption X).
-  static Future<void> close() => _channel.invokeMethod<void>('closeWindow');
+  static Future<void> close() => _windowCall<void>('closeWindow');
   static Future<bool> isMaximized() async =>
-      await _channel.invokeMethod<bool>('isMaximizedWindow') ?? false;
+      await _windowCall<bool>('isMaximizedWindow') ?? false;
   static Future<bool> toggleMaximize() async =>
-      await _channel.invokeMethod<bool>('toggleMaximizeWindow') ?? false;
+      await _windowCall<bool>('toggleMaximizeWindow') ?? false;
 
   /// Escape leaves native fullscreen first, then dismisses the current route.
   /// Without the fallback the global shortcut swallowed dialog dismissal.
@@ -238,7 +259,7 @@ class DesktopWindow extends StatefulWidget {
   /// Key handler for the window's app-scope shortcuts (Windows UI only).
   @visibleForTesting
   static KeyEventResult handleAppKey(KeyEvent event) {
-    if (defaultTargetPlatform != TargetPlatform.windows) {
+    if (!hasDesktopUi) {
       return KeyEventResult.ignored;
     }
     if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -274,7 +295,7 @@ class DesktopWindow extends StatefulWidget {
   /// acts when none of them did.
   @visibleForTesting
   static void handlePointerDown(PointerDownEvent event) {
-    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    if (!hasDesktopUi) return;
     if (!DesktopMouseBack.isBackPress(event)) return;
     if (DesktopMouseBack.handledElsewhere()) return;
     unawaited(goBack());
@@ -300,8 +321,8 @@ class _DesktopWindowState extends State<DesktopWindow> {
   // (a focused widget removed while away leaves focus on the root scope).
   AppLifecycleListener? _lifecycle;
 
-  // Windows UI gate for the focus repair hooks.
-  bool get _windowsUi => defaultTargetPlatform == TargetPlatform.windows;
+  // Desktop UI gate for the focus repair hooks.
+  bool get _desktopUi => hasDesktopUi;
 
   @override
   void initState() {
@@ -310,7 +331,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
     // maximise, close requests, tray, drops) start flowing to Dart.
     unawaited(_configure());
     DesktopNative.ensureInitialized();
-    if (_windowsUi) {
+    if (_desktopUi) {
       DesktopFocusRepair.windowNode = _windowFocus;
       // Every focus change: if it left focus lost, put it back on the page.
       FocusManager.instance.addListener(DesktopFocusRepair.schedule);
@@ -361,7 +382,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
   }
 
   @override
-  Widget build(BuildContext context) => Platform.isWindows
+  Widget build(BuildContext context) => Platform.isWindows || hasLinuxWindow
       ? CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.f11):
@@ -375,7 +396,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
             // shell-7: app-wide shortcuts, reached when no deeper page
             // handled the key.
             onKeyEvent: (_, event) => DesktopWindow.handleAppKey(event),
-            child: _windowsUi
+            child: _desktopUi
                 ? Actions(
                     // R1: overrides the SDK's tap-outside unfocus for
                     // every text field in the app (Windows UI only).
@@ -398,7 +419,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
   // Mouse Back probe and listener around the window content.
   Widget _probe() => DesktopMouseBackProbe(
               // Records the top route before the press reaches any screen.
-              enabled: defaultTargetPlatform == TargetPlatform.windows,
+              enabled: hasDesktopUi,
               child: Listener(
                 // shell-6: mouse Back button app-wide (runs after deeper
                 // Listeners such as the player's).
@@ -406,7 +427,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
                 // Smooth eased mouse wheel for every scroll view in the app
                 // (Windows UI only).
                 child: DesktopWheelGlideScope(
-                  enabled: _windowsUi,
+                  enabled: _desktopUi,
                   child: _content(),
                 ),
               ),

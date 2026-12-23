@@ -1,0 +1,123 @@
+name: Linux AppImage
+
+on:
+  push:
+    branches: [feat/linux-appimage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      ARTIFACT: Zangetsu-x86_64.AppImage
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config libgtk-3-dev libepoxy-dev \
+            libsecret-1-dev libasound2-dev libpulse-dev libmpv-dev \
+            libass-dev libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev \
+            libswresample-dev libswscale-dev meson desktop-file-utils xvfb xdotool xauth
+
+      - name: Build libmpv 2 for Ubuntu 22.04
+        run: |
+          # Jammy's libmpv-dev ships ABI 1. The project's media_kit fork uses ABI 2.
+          mpv_commit=f4210f84906c3b00a65fba198c8127b6757b9350 # v0.36.0
+          mkdir "$RUNNER_TEMP/mpv"
+          curl -fsSL --retry 3 "https://codeload.github.com/mpv-player/mpv/tar.gz/$mpv_commit" |
+            tar xz --strip-components=1 -C "$RUNNER_TEMP/mpv"
+          meson setup "$RUNNER_TEMP/mpv-build" "$RUNNER_TEMP/mpv" \
+            --prefix="$RUNNER_TEMP/mpv-install" --libdir=lib --buildtype=release \
+            -Dlibmpv=true -Dcplayer=false -Dplain-gl=enabled -Dbuild-date=false
+          meson compile -C "$RUNNER_TEMP/mpv-build"
+          meson install -C "$RUNNER_TEMP/mpv-build"
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/mpv-install/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        id: dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Build Linux release
+        id: release
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: flutter build linux --release
+
+      - name: Package x86_64 AppImage
+        id: package
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: |
+          test "$(uname -m)" = x86_64
+          bundle=build/linux/x64/release/bundle
+          appdir="$RUNNER_TEMP/Zangetsu.AppDir"
+          mkdir "$appdir"
+          cp -a "$bundle/." "$appdir/"
+          install -m 755 linux/appimage/AppRun "$appdir/AppRun"
+          install -m 644 linux/appimage/com.spyou.zangetsu.desktop "$appdir/"
+          install -m 644 assets/icon/app_icon.png "$appdir/com.spyou.zangetsu.png"
+          ln -s com.spyou.zangetsu.png "$appdir/.DirIcon"
+          desktop-file-validate "$appdir/com.spyou.zangetsu.desktop"
+
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/AppImageCommunity/pkg2appimage/c6b215fdd8b3d4df8de5e78debbe34ebea454259/excludelist \
+            -o "$RUNNER_TEMP/appimage-excludelist"
+          python3 linux/appimage/bundle-libraries.py "$appdir" "$RUNNER_TEMP/appimage-excludelist"
+          test -f "$appdir/lib/libmpv.so.2"
+          readelf -h "$appdir/zangetsu" | grep -F 'Advanced Micro Devices X86-64'
+
+          tool="$RUNNER_TEMP/appimagetool"
+          curl -fsSL --retry 3 \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage \
+            -o "$tool"
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum -c -
+          chmod +x "$tool"
+          ARCH=x86_64 "$tool" --appimage-extract-and-run "$appdir" "$ARTIFACT"
+
+      - name: Smoke test the packaged application
+        id: smoke
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: |
+          readelf -h "$ARTIFACT" | grep -F 'Advanced Micro Devices X86-64'
+          test "$(od -An -tx1 -j8 -N3 "$ARTIFACT" | tr -d ' \n')" = 414902
+          xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export XDG_DATA_HOME="$RUNNER_TEMP/zangetsu-smoke/data"
+            export XDG_CONFIG_HOME="$RUNNER_TEMP/zangetsu-smoke/config"
+            export XDG_CACHE_HOME="$RUNNER_TEMP/zangetsu-smoke/cache"
+            "./$ARTIFACT" --appimage-extract-and-run > "$RUNNER_TEMP/zangetsu.log" 2>&1 &
+            app=$!
+            trap "kill $app 2>/dev/null || true; cat \"$RUNNER_TEMP/zangetsu.log\"" EXIT
+            timeout 40 xdotool search --sync --onlyvisible --name "^Zangetsu$"
+            kill -0 "$app"
+            grep -RF --include=zangetsu.log "[media] Native playback library initialized" "$XDG_DATA_HOME"
+          '
+
+      - name: Upload AppImage
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zangetsu-x86_64
+          path: ${{ env.ARTIFACT }}
+          if-no-files-found: error
+
+      - name: Run Flutter tests
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          if [[ -n "$(find test -name '*_test.dart' -print -quit 2>/dev/null)" ]]; then
+            flutter test
+          fi

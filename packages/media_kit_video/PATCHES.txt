@@ -359,3 +359,7 @@ folders were removed. pubspec.yaml lists only the windows plugin platform,
 and the unused wakelock_plus_ohos and universal_platform dependencies were
 dropped (nothing in lib/ imports them). The statement above that the other
 platforms match upstream byte for byte refers to the copy before this trim.
+
+Linux support restores the Linux plugin sources from the same fork revision.
+Its CMake file links a system-provided libmpv 2.x, with a build on Ubuntu
+22.04 in CI, so the AppImage does not depend on the fork's Ubuntu 24.04 binary.

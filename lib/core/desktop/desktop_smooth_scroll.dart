@@ -1,6 +1,7 @@
+import 'desktop_platform.dart';
+
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart' show nearEqual;
@@ -470,7 +471,7 @@ class _SmoothWheelPosition extends ScrollPositionWithSingleContext {
   @override
   void pointerScroll(double delta) {
     // Off Windows (never expected here) keep Flutter's own behaviour.
-    if (delta == 0 || defaultTargetPlatform != TargetPlatform.windows) {
+    if (delta == 0 || !hasDesktopUi) {
       super.pointerScroll(delta);
       return;
     }
@@ -493,7 +494,7 @@ class _SmoothWheelPosition extends ScrollPositionWithSingleContext {
     required Duration duration,
     required Curve curve,
   }) {
-    if (defaultTargetPlatform != TargetPlatform.windows) {
+    if (!hasDesktopUi) {
       return super.animateTo(to, duration: duration, curve: curve);
     }
     return desktopAnimateScrollTo(this, to, duration: duration, curve: curve);
@@ -519,7 +520,7 @@ class _DesktopSmoothScrollState extends State<DesktopSmoothScroll> {
   @override
   void initState() {
     super.initState();
-    if (defaultTargetPlatform == TargetPlatform.windows) {
+    if (hasDesktopUi) {
       _controller = DesktopSmoothScrollController();
     }
   }
@@ -591,7 +592,7 @@ class _RenderWheelGlideScope extends RenderProxyBox {
     if (!enabled || entry is! _FrontEntry || event is! PointerScrollEvent) {
       return;
     }
-    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    if (!hasDesktopUi) return;
     _prepareScrollViews(event, entry.result.path.toList(growable: false));
   }
 }

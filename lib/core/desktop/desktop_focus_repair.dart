@@ -1,3 +1,5 @@
+import 'desktop_platform.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -30,7 +32,7 @@ abstract final class DesktopFocusRepair {
   // Always true in the Windows app. Kept as a gate (not collapsed to true)
   // because widget tests run on a non-Windows target platform by default and
   // switch the repair on only when they override it to Windows.
-  static bool get _enabled => defaultTargetPlatform == TargetPlatform.windows;
+  static bool get _enabled => hasDesktopUi;
 
   /// Adds (or moves to newest) a page's key node.
   static void register(FocusNode node) {

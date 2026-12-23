@@ -1,3 +1,5 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -6198,7 +6200,7 @@ class PlayerCubit extends Cubit<PlayerState> {
   static const desktopVolumeKey = 'player_volume';
 
   /// True where the user/boost split applies (Windows UI only).
-  bool get _desktopVolume => defaultTargetPlatform == TargetPlatform.windows;
+  bool get _desktopVolume => hasDesktopUi;
 
   // Current 0-100 level; starts at the level saved last session.
   late double _userVolume = _savedUserVolume();

@@ -1,9 +1,9 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import 'dart:async';
 // math.max for the compact Windows bar insets (same maths as the manga bars).
 import 'dart:math' as math;
 import '../../core/playback/list_auto_status.dart';
-// defaultTargetPlatform: picks the compact Windows bar layout.
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
@@ -1481,7 +1481,7 @@ class _NovelReaderScreenState extends State<NovelReaderScreen>
   // video, so these no longer take the page theme as a parameter.
   /// True on Windows: the reader bars use the compact, centred layout the
   /// manga reader uses there (manga_reader_screen.dart `_desktopReader`).
-  bool get _desktopReader => defaultTargetPlatform == TargetPlatform.windows;
+  bool get _desktopReader => hasDesktopUi;
 
   /// Side inset that centres a reader bar at [maxWidth] on Windows, so the
   /// back / title / menu pills sit together instead of spreading to the

@@ -1,3 +1,5 @@
+import '../../core/desktop/desktop_platform.dart';
+
 import '../../core/zmode/metadata_provider_prefs.dart';
 import '../../core/lnreader/novel_cloudflare.dart';
 import '../../core/error/exceptions.dart';
@@ -245,7 +247,7 @@ abstract final class AppLaunchChecks {
     if (updated <= 0) return;
     final body =
         '$updated extension${updated == 1 ? '' : 's'} updated to the latest version.';
-    if (defaultTargetPlatform == TargetPlatform.windows) {
+    if (hasDesktopUi) {
       final messenger =
           ScaffoldMessenger.maybeOf(context) ?? rootMessengerKey.currentState;
       messenger?.showSnackBar(
@@ -286,7 +288,7 @@ class _HomeViewState extends State<_HomeView> {
   /// Selects the Windows featured/header presentation and desktop interactions.
   // Presentation follows Flutter's platform so phone/desktop widget tests can
   // select their target without changing native engine platform detection.
-  bool get _isDesktop => defaultTargetPlatform == TargetPlatform.windows;
+  bool get _isDesktop => hasDesktopUi;
   final _repo = sl<CatalogueRepository>();
   final _myList = sl<MyListStore>();
   StreamSubscription<ContentMode>? _sourceCatalogueModeSubscription;
