@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/desktop/desktop_platform.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/update/windows_release.dart';
@@ -26,6 +27,7 @@ Future<void> maybeShowUpdateDialog(
   bool manual = false,
   WindowsUpdater? updater,
 }) async {
+  if (hasLinuxWindow && updater == null) return;
   final u = updater ?? WindowsUpdater.instance;
   if (u.state.value.showsInSidebar) {
     if (manual) await showUpdateProgressDialog(context, updater: u);

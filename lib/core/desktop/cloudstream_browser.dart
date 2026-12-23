@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:cs3_engine/cs3_engine.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../platform/app_paths.dart';
@@ -12,6 +13,10 @@ Future<void> cloudStreamBrowserRequest(
   Map<String, dynamic> event,
 ) async {
   final rid = (event['rid'] as num).toInt();
+  if (!Platform.isWindows) {
+    await engine.webAnswer(rid);
+    return;
+  }
   final uri = CloudStreamCatalog.httpUri(event['url'] as String);
   final fetch = event['op'] == 'fetch';
   final finished = Completer<void>();

@@ -1,3 +1,6 @@
+import '../../core/desktop/desktop_platform.dart';
+import '../../core/desktop/desktop_platform.dart';
+
 // About: version, updates, support and the developer credits.
 part of 'settings_screen.dart';
 
@@ -88,20 +91,21 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                 subtitle: context.l10n.howItWorksSubtitle,
                 onTap: () => _push(const HowItWorksScreen()),
               ),
-              SettingsTile(
-                key: const ValueKey('settings-check-updates'),
-                icon: Icons.system_update_rounded,
-                title: context.l10n.checkForUpdates,
-                // Shows which version this is, e.g. "You have Beta 3 (2.3.7)".
-                subtitle: 'You have ${friendlyReleaseName(kWindowsAppTag)}',
-                // Asks GitHub for a newer release with the in-app updater:
-                // offers it (Download / Not now / Skip), shows the progress
-                // when one is already downloading, or says you're up to date.
-                onTap: () => maybeShowUpdateDialog(context, manual: true),
-              ),
+              if (!hasLinuxWindow)
+                SettingsTile(
+                  key: const ValueKey('settings-check-updates'),
+                  icon: Icons.system_update_rounded,
+                  title: context.l10n.checkForUpdates,
+                  // Shows which version this is, e.g. "You have Beta 3 (2.3.7)".
+                  subtitle: 'You have ${friendlyReleaseName(kWindowsAppTag)}',
+                  // Asks GitHub for a newer release with the in-app updater:
+                  // offers it (Download / Not now / Skip), shows the progress
+                  // when one is already downloading, or says you're up to date.
+                  onTap: () => maybeShowUpdateDialog(context, manual: true),
+                ),
               // The extension engines and FFmpeg: installed / included with
               // the app / not installed / downloading, with Download (again).
-              const EnginesSettingsTile(),
+              if (!hasLinuxWindow) const EnginesSettingsTile(),
               // No pre-release opt-in row: it controls APK updates and has no
               // desktop effect.
               SettingsTile(

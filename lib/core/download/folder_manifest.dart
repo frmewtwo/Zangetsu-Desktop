@@ -491,8 +491,7 @@ class FolderManifestStore {
 
   /// Marks `.zangetsu` hidden in Explorer. Cosmetic: failure is ignored.
   Future<void> _hideDir(Directory dir) async {
-    // Windows-only app: no platform check needed; `_hide` stays as the switch.
-    if (!_hide) return;
+    if (!_hide || !Platform.isWindows) return;
     try {
       await Process.run('attrib', ['+h', dir.path]);
     } catch (_) {}

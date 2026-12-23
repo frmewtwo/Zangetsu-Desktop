@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../platform/app_paths.dart';
@@ -16,6 +17,7 @@ class DesktopCloudflare {
   /// Deletes only cookies belonging to the selected site's shared profile.
   /// Other sources' cookies, browser data and account settings are untouched.
   static Future<bool> clearSiteCookies(String url) async {
+    if (!Platform.isWindows) return false;
     final environment = await WebViewEnvironment.create(
       settings: WebViewEnvironmentSettings(
         userDataFolder: (await writableAppSubdir('browser')).path,
@@ -90,6 +92,7 @@ class DesktopCloudflare {
   ) async {
     final override = debugSolveOverride;
     if (override != null) return override(url, requireClearance);
+    if (!Platform.isWindows) return null;
     final nav = rootNavigatorKey.currentState;
     if (nav == null) throw StateError('The verification window is not ready');
     final directory = await writableAppSubdir('browser');

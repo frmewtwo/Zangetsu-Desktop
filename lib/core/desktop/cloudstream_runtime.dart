@@ -369,12 +369,14 @@ class DesktopCloudStream {
         ? await engineFactory!((await _directory()).path)
         : await Cs3Engine.start(
             dataDir: (await _directory()).path,
-            java: p.join(
-              DesktopExtensionRuntime.engineDirectory,
-              'runtime',
-              'bin',
-              'javaw.exe',
-            ),
+            java: Platform.isWindows
+                ? p.join(
+                    DesktopExtensionRuntime.engineDirectory,
+                    'runtime',
+                    'bin',
+                    'javaw.exe',
+                  )
+                : null,
             jvmArgs: cloudStreamJvmArgs(await DesktopMemory.load()),
           );
     engine.events.listen((event) {

@@ -109,6 +109,7 @@ Future<List<String>> installedWindowsFonts() =>
     _installedFonts ??= _readInstalledFonts();
 
 Future<List<String>> _readInstalledFonts() async {
+  if (!Platform.isWindows) return const [];
   const key = r'\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts';
   final names = <String>[];
   for (final hive in const ['HKLM', 'HKCU']) {

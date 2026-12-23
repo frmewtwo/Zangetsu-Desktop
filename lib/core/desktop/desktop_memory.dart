@@ -25,8 +25,6 @@ class DesktopMemory {
   /// Reads the installed memory on Windows. Safe to call more than once and
   /// never throws: a failure just leaves the size unknown.
   static Future<int> load() async {
-    // The app only runs on Windows, so the old web / non-Windows early return
-    // is gone; only an already-read size short-circuits here.
     if (systemMemoryMb > 0) {
       return systemMemoryMb;
     }
@@ -38,6 +36,7 @@ class DesktopMemory {
     if (simulated != null && simulated > 0) {
       return systemMemoryMb = simulated;
     }
+    if (!Platform.isWindows) return systemMemoryMb;
     try {
       final info = await DeviceInfoPlugin().windowsInfo;
       systemMemoryMb = info.systemMemoryInMegabytes;

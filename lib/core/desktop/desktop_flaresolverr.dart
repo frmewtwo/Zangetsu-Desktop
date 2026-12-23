@@ -107,7 +107,10 @@ class DesktopFlareSolverr {
 
   /// The shared replay environment, created on first use. A failed creation
   /// is forgotten so the next replay tries again.
-  static Future<WebViewEnvironment> _sharedEnvironment() {
+  static Future<WebViewEnvironment> _sharedEnvironment() async {
+    if (!Platform.isWindows) {
+      throw UnsupportedError('The embedded WebView2 browser requires Windows');
+    }
     return _environment ??= () async {
       try {
         return await WebViewEnvironment.create(
