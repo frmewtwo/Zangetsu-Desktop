@@ -73,6 +73,12 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# flutter_js 0.8.7 installs QuickJS before the bundle is cleared and lists it
+# under a different plugin name. Install the bridge with the other app libs.
+list(APPEND PLUGIN_BUNDLED_LIBRARIES
+  "${FLUTTER_MANAGED_DIR}/ephemeral/.plugin_symlinks/flutter_js/linux/shared/libquickjs_c_bridge_plugin.so"
+)
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build
