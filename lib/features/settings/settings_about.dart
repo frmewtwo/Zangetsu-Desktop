@@ -1,6 +1,3 @@
-import '../../core/desktop/desktop_platform.dart';
-import '../../core/desktop/desktop_platform.dart';
-
 // About: version, updates, support and the developer credits.
 part of 'settings_screen.dart';
 

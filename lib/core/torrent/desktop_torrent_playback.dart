@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart';
-
+import '../desktop/desktop_platform.dart';
 import '../models/video_source.dart';
 import 'torrent_service.dart';
 import 'torrent_util.dart';
@@ -25,8 +24,7 @@ const String kTorrentStreamFailedMessage =
 /// desktop engine ([DesktopTorrentService]), with no setting to turn it off
 /// (like Android's native engine). Always false on phone, TV, iOS and the
 /// web, whose torrent handling does not go through this engine.
-bool get desktopTorrentEngineOn =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+bool get desktopTorrentEngineOn => hasDesktopUi;
 
 /// True when [source] is a torrent or magnet link that the Windows desktop
 /// torrent engine will stream (see [desktopTorrentEngineOn]).

@@ -66,8 +66,8 @@ class TorrentDownloadService {
   Future<void> cancel(String id) => _method.invokeMethod('cancel', {'id': id});
 
   Stream<TorrentDownloadProgress> events() {
-    // The Windows runner has no Android torrent-download channel.
-    if (Platform.isWindows) {
+    // Desktop runners have no Android torrent-download channel.
+    if (Platform.isWindows || Platform.isLinux) {
       return const Stream<TorrentDownloadProgress>.empty();
     }
     return _events.receiveBroadcastStream().map(

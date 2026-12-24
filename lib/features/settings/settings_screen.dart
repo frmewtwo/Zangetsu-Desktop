@@ -1,3 +1,4 @@
+import '../../core/desktop/desktop_platform.dart';
 import '../../core/debrid/torbox_instant_service.dart';
 import '../../core/ui/nav_prefs.dart';
 import '../../core/ui/desktop_hover.dart';

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:watch_app/core/hive/safe_box.dart';
 import 'package:hive/hive.dart';
 
+import '../desktop/desktop_platform.dart';
 import '../boot_network.dart';
 import '../desktop/desktop_oauth.dart';
 import '../desktop/desktop_prefs.dart';
@@ -951,7 +952,7 @@ class DiscordRpc {
   Future<bool> _usesSdk() async {
     final g = _gateway;
     if (g != null) return g is DiscordSdkGateway;
-    if (_sdkUnavailable) return false;
+    if (_sdkUnavailable || hasLinuxWindow) return false;
     return DiscordSdkGateway.isAvailable();
   }
 

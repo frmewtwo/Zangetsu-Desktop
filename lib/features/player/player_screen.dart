@@ -2416,13 +2416,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
           onTap: _popOutToFloatingPlayer,
         ),
         // Picture-in-picture: ticked while the window is the floating video.
-        DesktopMenuItem(
-          label: context.l10n.pictureInPicture,
-          icon: Icons.picture_in_picture_rounded,
-          checked: DesktopWindow.pictureInPicture.value,
-          shortcut: _shortcutHint('player.pictureInPicture'),
-          onTap: _toggleDesktopPip,
-        ),
+        if (_hasNativePictureInPicture)
+          DesktopMenuItem(
+            label: context.l10n.pictureInPicture,
+            icon: Icons.picture_in_picture_rounded,
+            checked: DesktopWindow.pictureInPicture.value,
+            shortcut: _shortcutHint('player.pictureInPicture'),
+            onTap: _toggleDesktopPip,
+          ),
         DesktopMenuItem(
           label: context.l10n.alwaysOnTop,
           icon: Icons.push_pin_outlined,

@@ -740,7 +740,7 @@ class _RootShellState extends State<RootShell>
       shortcuts: _desktopShortcuts(),
       // App update icon under Downloads (shows only while an update the user
       // chose to download is downloading, ready or failed).
-      railFooter: const DesktopUpdateRailButton(),
+      railFooter: hasLinuxWindow ? null : const DesktopUpdateRailButton(),
       // shell-9: results open in the frame instead of a full-window page.
       onSearch: _openDesktopSearch,
       // The top-right avatar picks its picture the same way the Profile

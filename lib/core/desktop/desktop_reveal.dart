@@ -23,6 +23,17 @@ Future<bool> revealInExplorer(String path) async {
     await override(native, select: isFile);
     return true;
   }
+  if (Platform.isLinux) {
+    try {
+      final folder = isFile
+          ? file.absolute.parent.path
+          : Directory(path).absolute.path;
+      final result = await Process.run('xdg-open', [folder]);
+      return result.exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }
   if (!Platform.isWindows) return false;
   // Explorer returns exit code 1 even on success, so the result is ignored.
   await Process.run(

@@ -26,7 +26,7 @@ class DesktopWindow extends StatefulWidget {
   static const _channel = MethodChannel('com.spyou.zangetsu/window');
 
   static Future<T?> _windowCall<T>(String method, [Object? arguments]) async {
-    if (!Platform.isWindows && !hasLinuxWindow) return null;
+    if (!Platform.isWindows && !Platform.isLinux) return null;
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } on MissingPluginException {

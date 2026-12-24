@@ -1,9 +1,7 @@
-import 'core/desktop/desktop_platform.dart';
-
 import 'core/notify/notify_sync.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show exit;
+import 'dart:io' show Platform, exit;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart'
@@ -27,6 +25,7 @@ import 'core/desktop/desktop_engine_warmup.dart';
 import 'core/desktop/desktop_frame_log.dart';
 import 'core/desktop/desktop_hang_watch.dart';
 import 'core/desktop/desktop_image_cache.dart';
+import 'core/desktop/desktop_platform.dart';
 import 'core/desktop/desktop_storage.dart';
 import 'core/desktop/desktop_window.dart';
 import 'core/di/injector.dart';
