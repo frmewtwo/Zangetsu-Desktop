@@ -423,7 +423,9 @@ class FolderManifestStore {
         relative.startsWith(r'\')) {
       return null;
     }
-    final localPath = Platform.isLinux ? relative.replaceAll(r'\', '/') : relative;
+    final localPath = Platform.isLinux
+        ? relative.replaceAll(r'\', '/')
+        : relative;
     final joined = p.normalize(p.join(base, localPath));
     return p.isWithin(base, joined) ? joined : null;
   }

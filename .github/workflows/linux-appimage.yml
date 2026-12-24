@@ -47,9 +47,54 @@ jobs:
 
       - name: Run Flutter tests
         run: |
+          # flutter_tester does not load the Linux runner's bundled libraries.
+          plugin="$(jq -er '.plugins.linux[] | select(.name == "flutter_js") | .path' .flutter-plugins-dependencies)"
+          quickjs="$plugin/linux/shared"
+          test -f "$quickjs/libquickjs_c_bridge_plugin.so"
+          export LD_LIBRARY_PATH="$quickjs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           if [[ -n "$(find test -name '*_test.dart' -print -quit 2>/dev/null)" ]]; then
             flutter test --no-pub --total-shards 8 --shard-index ${{ matrix.shard }}
           fi
+
+  upstream-baseline:
+    name: Compare existing failures on upstream
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Spyou/Zangetsu-Desktop
+          ref: b21bce1daf26cfd3584df9ad6c29d996758768b9
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Rerun representative failing suites on upstream
+        # Diagnostic only. All feature-branch shards keep their own exit status.
+        continue-on-error: true
+        run: |
+          plugin="$(jq -er '.plugins.linux[] | select(.name == "flutter_js") | .path' .flutter-plugins-dependencies)"
+          export LD_LIBRARY_PATH="$plugin/linux/shared${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          flutter test --no-pub \
+            test/core/backup/backup_box_coverage_test.dart \
+            test/core/backup/settings_backup_test.dart \
+            test/core/desktop_chrome_test.dart \
+            test/desktop/window_shortcuts_test.dart \
+            test/core/download/download_prefs_test.dart \
+            test/core/tracker/mangabaka_service_test.dart \
+            test/download/download_manager_network_resume_test.dart \
+            test/download/download_manager_network_review_test.dart \
+            test/features/downloads/desktop_download_library_extras_test.dart \
+            test/features/settings/desktop_settings_pages_layout_test.dart \
+            test/features/settings/settings_screen_test.dart \
+            test/features/shell/schedule_nav_test.dart \
+            test/features/sources/providers_hub_windows_test.dart \
+            test/mihon/mihon_provider_test.dart
 
   appimage:
     runs-on: ubuntu-22.04
@@ -120,6 +165,7 @@ jobs:
             -o "$RUNNER_TEMP/appimage-excludelist"
           python3 linux/appimage/bundle-libraries.py "$appdir" "$RUNNER_TEMP/appimage-excludelist"
           test -f "$appdir/lib/libmpv.so.2"
+          test -f "$appdir/lib/libquickjs_c_bridge_plugin.so"
           readelf -h "$appdir/zangetsu" | grep -F 'Advanced Micro Devices X86-64'
 
           tool="$RUNNER_TEMP/appimagetool"
@@ -141,6 +187,7 @@ jobs:
             export XDG_DATA_HOME="$RUNNER_TEMP/zangetsu-smoke/data"
             export XDG_CONFIG_HOME="$RUNNER_TEMP/zangetsu-smoke/config"
             export XDG_CACHE_HOME="$RUNNER_TEMP/zangetsu-smoke/cache"
+            mkdir -p "$XDG_CACHE_HOME"
             "./$ARTIFACT" --appimage-extract-and-run > "$RUNNER_TEMP/zangetsu.log" 2>&1 &
             app=$!
             trap "kill $app 2>/dev/null || true; cat \"$RUNNER_TEMP/zangetsu.log\"" EXIT
